@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ur-Latn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Allah Razi Communication</title>
+<meta name="claude:search" content="A daily cash book for a mobile phone shop in Roman Urdu. Record Easypaisa and JazzCash transfers, recharge, accessories, repairing, expenses and udhaar, then match counted cash and wallet balances. A simple khata or ledger app.">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef3ef;--card:#fff;--ink:#16241d;--mute:#5d6e65;--line:#c9d6ce;--main:#14533c;--on:#fff;--red:#a92b25;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101a15;--card:#19261f;--ink:#e8f1ec;--mute:#9db0a5;--line:#31443a;--main:#7fd0a8;--on:#082016;--red:#ff928a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101a15;--card:#19261f;--ink:#e8f1ec;--mute:#9db0a5;--line:#31443a;--main:#7fd0a8;--on:#082016;--red:#ff928a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 "Alegreya Sans",system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:14px}h1{margin:0 0 10px;font-size:26px}h2{font-size:19px;margin:20px 0 6px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}.box b{display:block;font-size:23px}
+nav{display:flex;gap:6px;margin:14px 0}nav button{flex:1}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;min-width:0}
+.k{margin-bottom:12px}.k button{padding:16px 6px;font-size:18px}button{cursor:pointer;font-weight:500}button.on,button.go{background:var(--main);color:var(--on);border-color:var(--main)}
+label{display:block;margin:8px 0;font-size:15px;color:var(--mute)}label input,label select{color:var(--ink);font-size:18px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.row button{width:auto;padding:4px 10px;font-size:14px}.red{color:var(--red)}small{color:var(--mute);display:block}
+[hidden]{display:none}.w [data-del],.w [data-ed]{display:none}
+</style></head><body><main>
+<h1>Allah Razi Communication</h1>
+<p id="net" class="red" role="status"></p>
+<div id="login" hidden><label>Email<input id="em" type="email" autocomplete="username"></label><label>Password<input id="pw" type="password" autocomplete="current-password"></label><button class="go" id="in">Login karein</button></div>
+<div class="g" id="bal"></div>
+<p id="msg" role="status">Data load ho raha hai…</p>
+<nav id="nav"></nav>
+<div id="view"></div>
+<p><button id="out" hidden>Logout</button></p>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const NET={zong:'Zong',jazz:'Jazz',ufone:'Ufone',telenor:'Telenor'};
+const BASE={cash:'Galla (cash)',ep:'Easypaisa',jc:'JazzCash',zong:'Zong load',jazz:'Jazz load',ufone:'Ufone load',telenor:'Telenor load',load:'Load (purana)'};
+for(const b of ['HBL','Meezan','UBL','MCB','Allied','Alfalah','NBP'])BASE['b_'+b]=b+' bank';
+BASE['b_HBL Konnect']='HBL Konnect';
+let W={...BASE};
+const cfg=k=>E.filter(e=>e.t=='cfg'&&e.k==k);
+const isBank=k=>k.startsWith('b_');
+const banks=()=>Object.keys(W).filter(isBank);
+const used=()=>{const b=balances();return Object.keys(W).filter(k=>['cash','ep','jc',...Object.keys(NET)].includes(k)||b[k]||cfg('bank').some(x=>'b_'+x.n==k))};
+const T={send:'Paise bheje',draw:'Cash nikala',load:'Recharge',pkg:'Package',acc:'Accessory sale',rep:'Repairing',exp:'Kharcha (chai / khana)',give:'Udhaar diya',back:'Udhaar wapas mila',take:'Udhaar liya',repay:'Udhaar wapas diya',adv:'Load wale ko paise diye',recv:'Load wale se load mila',move:'Balance kharida / transfer',adj:'Balance set / farq'};
+let E=[],tab='entry',type='send',net='jazz',day=new Date().toLocaleDateString('en-CA'),store=null,ready=false,role='',editing='';
+const today=()=>new Date().toLocaleDateString('en-CA');
+const rs=n=>'Rs '+Math.round(n).toLocaleString('en-PK');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function balances(list=E){const b=Object.fromEntries(Object.keys(W).map(k=>[k,0]));for(const e of list){const a=+e.a||0,f=+e.f||0;
+ if(e.t=='send'){b.cash+=a+f;b[e.w]-=a}
+ else if(e.t=='draw'){b.cash+=f-a;b[e.w]+=a}
+ else if(e.t=='load'||e.t=='pkg'){b.cash+=a;b[NET[e.w]?e.w:'load']-=a}
+ else if(e.t=='acc'||e.t=='rep')b.cash+=a;
+ else if(e.t=='exp')b.cash-=a;
+ else if(e.t=='give')b[e.w]-=a;
+ else if(e.t=='back'||e.t=='adj')b[e.w]+=a;
+ else if(e.t=='take')b[e.w]+=a;
+ else if(e.t=='repay'||e.t=='adv')b[e.w]-=a;
+ else if(e.t=='recv')b[e.w]+=a;
+ else if(e.t=='move'){b[e.w]-=a;b[e.to]+=a}}return b}
+function ledger(plus,minus,val=e=>+e.a){const m={};for(const e of E)if(e.t==plus||e.t==minus){const k=e.n.trim().toLowerCase();m[k]??={name:e.n.trim(),due:0};m[k].due+=e.t==plus?val(e):-e.a}return Object.values(m).filter(x=>x.due).sort((a,b)=>b.due-a.due)}
+const udhaar=()=>ledger('give','back');
+const people=()=>[...new Set(E.filter(e=>['give','back','take','repay','adv','recv'].includes(e.t)).map(e=>e.n.trim()))];
+const section=(title,l)=>`<h2>${title}: ${rs(l.reduce((s,x)=>s+x.due,0))}</h2>`+(l.map(x=>`<div class="row"><span>${esc(x.name)}</span><b class="red">${rs(x.due)}</b></div>`).join('')||'<p>Kuch baqi nahi.</p>');
+const opts=(keys,sel)=>keys.map(k=>`<option value="${k}" ${k==sel?'selected':''}>${W[k]}</option>`).join('');
+const field=(l,h)=>`<label>${l}${h}</label>`;
+const num=id=>`<input id="${id}" type="number" inputmode="numeric">`;
+function form(){
+ let h='<div class="g k">'+Object.keys(T).filter(k=>k!='adj').map(k=>`<button data-type="${k}" class="${k==type?'on':''}">${T[k]}</button>`).join('')+`</div><h2 id="ft">${T[type]}</h2>`+field('Raqam (Rs)',num('a'));
+ if(type=='send'||type=='draw')h+=field('Account',`<select id="w">${opts(['ep','jc',...banks()])}</select>`)+field('Aap ki fees (Rs)',num('f'));
+ if(type=='take')h+=field('Paise kahan aaye',`<select id="w">${opts(['cash','ep','jc',...banks()])}</select>`);
+ if(type=='repay'||type=='adv')h+=field('Paise kahan se diye',`<select id="w">${opts(['cash','ep','jc',...banks()])}</select>`);
+ if(type=='adv')h+=field('Is ke badle kitna load milega (khali = utna hi)',num('q'));
+ if(type=='recv')h+=field('Kis SIM mein load aaya',`<select id="w">${opts(Object.keys(NET))}</select>`);
+ if(type=='give')h+=field('Kahan se diya',`<select id="w">${opts(Object.keys(W))}</select>`);
+ if(type=='back')h+=field('Kahan mila',`<select id="w">${opts(['cash','ep','jc',...banks()])}</select>`);
+ if(type=='move')h+=field('Kahan se',`<select id="w">${opts(Object.keys(W))}</select>`)+field('Kahan gaya',`<select id="to">${opts(Object.keys(W),'jazz')}</select>`);
+ if(type=='load'||type=='pkg')h+=field('Network',`<select id="w">${Object.entries(NET).map(([k,l])=>`<option value="${k}" ${k==net?'selected':''}>${l}</option>`).join('')}</select>`);
+ if(type=='pkg')h+=field('Package',`<select id="p"><option value="">Naya package (neeche naam likhein)</option>${cfg('pkg').filter(x=>x.net==net).map(x=>`<option>${esc(x.n)}</option>`).join('')}</select>`)+field('Naye package ka naam','<input id="pn">');
+ if(['acc','rep','load','pkg'].includes(type))h+=field('Is mein munafa (Rs)',num('mp'));
+ if(type=='exp')h+='<div class="g">'+['Chai','Khana','Bijli bill','Dukaan kiraya'].map(x=>`<button data-note="${x}">${x}</button>`).join('')+'</div>';
+ const u=['give','back','take','repay','adv','recv'].includes(type);
+ h+=field(u?'Naam (dukandar / load wala)':'Note (number, cheez, phone)',`<input id="n" list="names">`)+`<datalist id="names">${people().map(x=>`<option value="${esc(x)}">`).join('')}</datalist><button class="go" id="save">Entry save karein</button>`+(['send','draw','move'].includes(type)?field('List mein koi aur bank?','<input id="bn" placeholder="Bank ka naam">')+'<button id="addbank">Bank add karein</button>':'');
+ return h}
+const clock=t=>new Date(t).toLocaleTimeString('en-PK',{hour:'numeric',minute:'2-digit'});
+const local=t=>{const d=new Date(t);return new Date(t-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
+function editor(e){return `<div class="box">${field(T[e.t]+': raqam',`<input id="ea" type="number" value="${e.a}">`)}
+${e.t=='send'||e.t=='draw'?field('Fees',`<input id="ef" type="number" value="${e.f||0}">`):''}
+${['acc','rep','load','pkg'].includes(e.t)?field('Munafa',`<input id="ep_" type="number" value="${e.p||0}">`):''}
+${e.t=='adv'?field('Kitna load milega',`<input id="eq" type="number" value="${e.q||e.a}">`):''}
+${e.t=='exp'||e.t=='acc'||e.t=='rep'?'':field('Account / SIM',`<select id="ew">${opts(Object.keys(W),e.w)}</select>`)}
+${e.t=='move'?field('Kahan gaya',`<select id="eto">${opts(Object.keys(W),e.to)}</select>`):''}
+${field('Naam / note',`<input id="en" value="${esc(e.n)}">`)}${field('Tareekh aur waqt',`<input id="et" type="datetime-local" value="${local(e.ts)}">`)}
+<div class="g"><button class="go" data-ok="${e.id}">Tabdeeli save</button><button data-no="1">Chhor dein</button></div></div>`}
+function listToday(on=today()){const l=E.filter(e=>e.d==on&&e.t!='cfg').sort((a,b)=>b.ts-a.ts);
+ return `<h2>${on==today()?'Aaj':on} ki entries</h2>`+(l.length?l.map(e=>e.id==editing?editor(e):`<div class="row"><span>${T[e.t]}: ${rs(e.a)}<small>${esc([clock(e.ts),['exp','acc','rep'].includes(e.t)?'':W[e.w],e.t=='move'?'se '+W[e.to]:'',e.f?'fees '+rs(e.f):'',e.n].filter(Boolean).join(', '))}</small>${e.old?`<small>Badli gayi ${new Date(e.edited).toLocaleString('en-PK')}. ${esc(e.old)}</small>`:''}</span><span><button data-ed="${e.id}">Badlo</button> <button data-del="${e.id}">Hatao</button></span></div>`).join(''):'<p>Is din ki koi entry nahi.</p>')}
+const acct=b=>['ep','jc',...banks()].reduce((s,k)=>s+b[k],0);
+function month(){const m=day.slice(0,7),l=E.filter(e=>e.t!='cfg'&&e.d.startsWith(m)),sum=(x,f)=>x.reduce((s,e)=>s+(f(e)||0),0),profit=x=>sum(x,e=>+e.f)+sum(x,e=>+e.p)-sum(x,e=>e.t=='exp'?+e.a:0),row=(a,v)=>`<div class="row"><span>${a}</span><b>${rs(v)}</b></div>`;
+ return `<h2>Mahina ${m}</h2>`+row('Fees',sum(l,e=>+e.f))+row('Sale aur repairing ka munafa',sum(l,e=>+e.p))+row('Kharcha',sum(l,e=>e.t=='exp'?+e.a:0))+row('Saaf munafa',profit(l))+'<h2>Din ba din (din ke aakhir ka balance)</h2>'+[...new Set(l.map(e=>e.d))].sort().reverse().map(d=>{const b=balances(E.filter(e=>e.d<=d));return `<div class="row"><span>${d}<small>Cash ${rs(b.cash)}, account ${rs(acct(b))}, kul ${rs(b.cash+acct(b))}</small></span><b>${rs(profit(l.filter(e=>e.d==d)))}</b></div>`}).join('')}
+function head(){if(role!='owner'){$('#bal').innerHTML=$('#nav').innerHTML='';return}const b=balances();$('#bal').innerHTML=`<div class="box" style="grid-column:1/-1">Kul paise (cash + account)<b>${rs(b.cash+acct(b))}</b></div>`+used().map(k=>`<div class="box">${W[k]}<b class="${b[k]<0?'red':''}">${rs(b[k])}</b></div>`).join('');
+ $('#nav').innerHTML=[['entry','Entry'],['udhaar','Udhaar'],['hisab','Hisaab']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}
+function draw(){head();let h='';
+ if(tab=='entry')h=form()+'<div id="list">'+listToday()+'</div>';
+ if(tab=='udhaar')h=section('Humein lena hai',udhaar())+section('Humein dena hai',ledger('take','repay'))+section('Load wale se load baqi',ledger('adv','recv',e=>+e.q||+e.a));
+ if(tab=='hisab'){const d=E.filter(e=>e.d==day),sum=(f,k='a')=>d.filter(f).reduce((s,e)=>s+(+e[k]||0),0);
+  h=field('Kis din ka hisaab',`<input type="date" id="day" value="${day}">`)+[['Easypaisa / JazzCash fees',sum(e=>1,'f')],['Recharge sale',sum(e=>e.t=='load')],['Package sale',sum(e=>e.t=='pkg')],['Accessory sale',sum(e=>e.t=='acc')],['Repairing',sum(e=>e.t=='rep')],['Kharcha',sum(e=>e.t=='exp')]].map(([l,v])=>`<div class="row"><span>${l}</span><b>${rs(v)}</b></div>`).join('')+
+  '<h2>Hisaab milaan</h2><p>Jo paisa asal mein maujood hai, gin kar likhein. Pehli dafa yahi aap ka shuru ka balance banega.</p>'+Object.keys(W).map(k=>field(W[k],num('c_'+k))).join('')+'<div id="diff"></div><button class="go" id="fix">Balance in ke barabar karein</button>'+field('Naya wallet / bank (naam)','<input id="bn">')+'<button id="addbank">Wallet add karein</button>'+month()+listToday(day)}
+ $('#view').innerHTML=h}
+function refresh(){if(!ready)return;if(editing){head();return}if(tab=='entry'&&$('#list')){head();$('#list').innerHTML=listToday()}else if(tab!='hisab'||!$('#fix'))draw();else head()}
+async function put(e){e={...e,d:today(),ts:Date.now()};const id=e.ts+'-'+Math.random().toString(36).slice(2,7);await store.set(id,e)}
+function say(t){$('#msg').textContent=t}
+document.addEventListener('input',ev=>{const id=ev.target.id;
+ if(id=='day'){day=ev.target.value||today();draw()}
+ if(id=='type'){type=ev.target.value;draw()}
+ if(id=='w'&&type=='pkg'){net=ev.target.value;const a=$('#a').value;draw();$('#a').value=a}
+ if(id=='w'&&type=='load')net=ev.target.value;
+ if(id=='p'){const x=cfg('pkg').find(x=>x.net==net&&x.n==ev.target.value);if(x)$('#a').value=x.price}
+ if(id=='a'&&type=='rep')$('#mp').value=ev.target.value;
+ if(id=='a'&&$('#f'))$('#f').value=Math.ceil((+ev.target.value||0)/1000)*(type=='send'?10:20);
+ if(id.startsWith('c_')){const b=balances();$('#diff').innerHTML=Object.keys(W).map(k=>{const v=$('#c_'+k).value;if(v==='')return'';const x=v-b[k];return`<p class="${x<0?'red':''}">${W[k]}: ${x?rs(Math.abs(x))+(x<0?' kam hain':' zyada hain'):'bilkul barabar'}</p>`}).join('')}});
+document.addEventListener('click',async ev=>{const t=ev.target.closest('button');if(!t)return;
+ if(t.id=='in'){say('Login ho raha hai…');firebase.auth().signInWithEmailAndPassword($('#em').value.trim(),$('#pw').value).catch(()=>say('Login nahi hua. Email, password aur internet check karein.'));return}
+ if(t.id=='out'){if(waiting)return say('Pehle net on karein. Kuch entries upload honi baqi hain.');await firebase.auth().signOut();location.reload();return}
+ if(!ready)return;
+ try{
+  if(t.dataset.ed){editing=t.dataset.ed;draw()}
+  else if(t.dataset.no){editing='';draw()}
+  else if(t.dataset.ok){const e=E.find(x=>x.id==t.dataset.ok),v=i=>$('#'+i)?.value,a=+v('ea'),ts=new Date(v('et')).getTime();
+   if(!e||!ts||!(e.t=='adj'?a:a>0))return say('Raqam aur waqt theek likhein.');
+   const {id,p_,...x}=e,old=[e.old,'Pehle: '+rs(e.a)+', '+new Date(e.ts).toLocaleString('en-PK')].filter(Boolean).join('; ');
+   const n={...x,a,ts,d:new Date(ts).toLocaleDateString('en-CA'),n:v('en').trim(),old,edited:Date.now()};
+   for(const [k,i] of [['f','ef'],['p','ep_'],['q','eq']])if($('#'+i))n[k]=+v(i)||0;
+   if(v('ew'))n.w=v('ew');if(v('eto'))n.to=v('eto');
+   await store.set(id,n);editing='';draw();say('Tabdeeli save ho gayi.')}
+  else if(t.dataset.note){$('#n').value=t.dataset.note}
+  else if(t.dataset.type){type=t.dataset.type;draw();$('#ft').scrollIntoView();$('#a').focus({preventScroll:true})}
+  else if(t.dataset.tab){editing='';tab=t.dataset.tab;day=today();draw()}
+  else if(t.dataset.del){if(t.textContent=='Hatao'){t.textContent='Pakka hatao?';return}await store.del(t.dataset.del);if(tab=='hisab')draw();say('Entry hata di.')}
+  else if(t.id=='addbank'){const n=$('#bn').value.replace(/[<>&"']/g,'').trim();if(!n)return say('Bank ka naam likhein.');if(!W['b_'+n])await put({t:'cfg',k:'bank',n});draw();say('Bank add ho gaya.')}
+  else if(t.id=='save'){const v=i=>$('#'+i)?.value,a=+v('a');let n=(v('n')||'').trim();
+   if(!(a>0))return say('Raqam likhein.');
+   if(['give','back','take','repay','adv','recv'].includes(type)&&!n)return say('Naam likhein.');
+   if(type=='move'&&v('w')==v('to'))return say('Do alag account chunein.');
+   const pk=type=='pkg'?(v('pn').trim()||v('p')):'';
+   if(type=='pkg'&&!pk)return say('Package ka naam chunein ya likhein.');
+   t.disabled=true;
+   if(pk){const old=cfg('pkg').find(x=>x.net==net&&x.n==pk);if(!old)await put({t:'cfg',k:'pkg',net,n:pk,price:a});n=[pk,n].filter(Boolean).join(', ')}
+   await put({t:type,a,n,f:+v('f')||0,p:+v('mp')||0,q:+v('q')||0,w:v('w')||'cash',to:v('to')||''});draw();say('Save ho gaya.')}
+  else if(t.id=='fix'){const b=balances();t.disabled=true;
+   for(const k in W){const v=$('#c_'+k).value;if(v!==''&&v-b[k])await put({t:'adj',a:v-b[k],w:k,n:'milaan',f:0})}
+   draw();say('Balance update ho gaya.')}
+ }catch(e){t.disabled=false;say('Save nahi hua. Internet check karke dobara karein.')}});
+firebase.initializeApp({apiKey:"AIzaSyC-DdeiVVMB2pQHE39v3ZKvooAz-_vQrXU",authDomain:"shop-application-6b533.firebaseapp.com",projectId:"shop-application-6b533",appId:"1:430114968047:web:7e0400c6bdd7c1bc2ca61a"});
+firebase.firestore().enablePersistence({synchronizeTabs:true}).catch(()=>{$('#net').textContent='Is browser mein offline save nahi chalega.'});
+if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js');
+let waiting=0;
+const got=list=>{waiting=list.filter(e=>e.p_).length;$('#net').textContent=waiting?waiting+' cheezein abhi upload honi baqi hain. Net on karke app kholein.':'';E=list;W={...BASE};for(const x of cfg('bank'))W['b_'+x.n]=x.n;if(!ready){ready=true;say('');draw()}else refresh()};
+const fail=()=>say('Data load nahi hua. Internet aur ijazat (role) check karein.');
+firebase.auth().onAuthStateChanged(async u=>{
+ $('#login').hidden=!!u;$('#out').hidden=!u;
+ if(!u){say('');return}
+ say('Data load ho raha hai…');
+ try{
+  const db=firebase.firestore(),c=db.collection('entries'),uid=u.uid;
+  role=(await db.collection('users').doc(uid).get()).data()?.role;
+  if(role!='owner'&&role!='worker')return say('Is login ko abhi ijazat nahi. UID: '+uid);
+  if(role=='worker')document.body.classList.add('w');
+  const ymd=+today().replace(/-/g,'');
+  store={set:(id,e)=>{c.doc(id).set({...e,by:uid,ymd:e.t=='cfg'?0:ymd===+e.d.replace(/-/g,'')?ymd:+e.d.replace(/-/g,'')}).catch(()=>say('Ek entry server ne qabool nahi ki. Dobara check karein.'))},del:id=>{c.doc(id).delete().catch(()=>say('Entry nahi miti.'))}};
+  const map=s=>s.docs.map(d=>({...d.data(),id:d.id,p_:d.metadata.hasPendingWrites})),m={includeMetadataChanges:true};
+  if(role=='owner')c.onSnapshot(m,s=>got(map(s)),fail);
+  else{let A=null,B=null;const join=()=>A&&B&&got([...A,...B]);
+   c.where('ymd','==',ymd).onSnapshot(m,s=>{A=map(s);join()},fail);
+   c.where('t','==','cfg').onSnapshot(m,s=>{B=map(s);join()},fail);
+   setInterval(()=>{if(+today().replace(/-/g,'')!=ymd)location.reload()},60000)}
+ }catch(e){fail()}
+});
+</script></body></html>
