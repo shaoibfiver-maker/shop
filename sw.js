@@ -1,5 +1,5 @@
-const C='shop-v1',V='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
-const FILES=['./',...['app','auth','firestore'].map(m=>V+m+'-compat.js')];
+const C='shop-v2',V='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+const FILES=['./','manifest.json','icon-192.png','icon-512.png',...['app','auth','firestore'].map(m=>V+m+'-compat.js')];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)))});
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 self.addEventListener('fetch',e=>{const u=e.request.url;
