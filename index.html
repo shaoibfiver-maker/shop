@@ -19,7 +19,7 @@ button,input,select{font:inherit;color:inherit;background:var(--card);border:1px
 label{display:block;margin:8px 0;font-size:15px;color:var(--mute)}label input,label select{color:var(--ink);font-size:18px}
 .row{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
 .row button{width:auto;padding:4px 10px;font-size:14px}.red{color:var(--red)}small{color:var(--mute);display:block}
-[hidden]{display:none}.w [data-del],.w [data-ed]{display:none}
+#pop{position:fixed;left:16px;right:16px;top:40%;max-width:420px;margin:auto;padding:20px;border-radius:12px;background:#14533c;color:#fff;font-size:21px;font-weight:800;text-align:center;z-index:20;box-shadow:0 6px 24px #0006}#pop.bad{background:#a92b25}[hidden]{display:none!important}.w [data-del],.w [data-ed]{display:none}
 </style></head><body><main>
 <h1>Allah Razi Communication</h1>
 <p id="net" class="red" role="status"></p>
@@ -28,6 +28,7 @@ label{display:block;margin:8px 0;font-size:15px;color:var(--mute)}label input,la
 <p id="msg" role="status">Data load ho raha hai…</p>
 <nav id="nav"></nav>
 <div id="view"></div>
+<div id="pop" role="alert" hidden></div>
 <p><button id="out" hidden>Logout</button></p>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -83,7 +84,7 @@ function form(){
  if(['acc','rep','load','pkg'].includes(type))h+=field('Is mein munafa (Rs)',num('mp'));
  if(type=='exp')h+='<div class="g">'+['Chai','Khana','Bijli bill','Dukaan kiraya'].map(x=>`<button data-note="${x}">${x}</button>`).join('')+'</div>';
  const u=['give','back','take','repay','adv','recv'].includes(type);
- h+=field(u?'Naam (dukandar / load wala)':'Note (number, cheez, phone)',`<input id="n" list="names">`)+`<datalist id="names">${people().map(x=>`<option value="${esc(x)}">`).join('')}</datalist><button class="go" id="save">Entry save karein</button>`+(['send','draw','move'].includes(type)?field('List mein koi aur bank?','<input id="bn" placeholder="Bank ka naam">')+'<button id="addbank">Bank add karein</button>':'');
+ h+=field(u?'Naam (dukandar / load wala)':'Note (number, cheez, phone)',`<input id="n" list="names">`)+`<datalist id="names">${people().map(x=>`<option value="${esc(x)}">`).join('')}</datalist><button class="go" id="save">Entry save karein</button>`+(['send','draw','move'].includes(type)?field('List mein koi aur bank?','<input id="bn" placeholder="Bank ka naam">')+'<input id="bo" type="number" inputmode="numeric" placeholder="Is mein abhi kitne paise hain"><button id="addbank">Bank add karein</button>':'');
  return h}
 const clock=t=>new Date(t).toLocaleTimeString('en-PK',{hour:'numeric',minute:'2-digit'});
 const local=t=>{const d=new Date(t);return new Date(t-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
@@ -91,7 +92,7 @@ function editor(e){return `<div class="box">${field(T[e.t]+': raqam',`<input id=
 ${e.t=='send'||e.t=='draw'?field('Fees',`<input id="ef" type="number" value="${e.f||0}">`):''}
 ${['acc','rep','load','pkg'].includes(e.t)?field('Munafa',`<input id="ep_" type="number" value="${e.p||0}">`):''}
 ${e.t=='adv'?field('Kitna load milega',`<input id="eq" type="number" value="${e.q||e.a}">`):''}
-${e.t=='exp'||e.t=='acc'||e.t=='rep'?'':field('Account / SIM',`<select id="ew">${opts(Object.keys(W),e.w)}</select>`)}
+${e.t=='exp'||e.t=='acc'||e.t=='rep'?'':field('Account / SIM',`<select id="ew">${opts(e.t=='load'||e.t=='pkg'?Object.keys(NET):Object.keys(W),e.w)}</select>`)}
 ${e.t=='move'?field('Kahan gaya',`<select id="eto">${opts(Object.keys(W),e.to)}</select>`):''}
 ${field('Naam / note',`<input id="en" value="${esc(e.n)}">`)}${field('Tareekh aur waqt',`<input id="et" type="datetime-local" value="${local(e.ts)}">`)}
 <div class="g"><button class="go" data-ok="${e.id}">Tabdeeli save</button><button data-no="1">Chhor dein</button></div></div>`}
@@ -107,11 +108,14 @@ function draw(){head();let h='';
  if(tab=='udhaar')h=section('Humein lena hai',udhaar())+section('Humein dena hai',ledger('take','repay'))+section('Load wale se load baqi',ledger('adv','recv',e=>+e.q||+e.a));
  if(tab=='hisab'){const d=E.filter(e=>e.d==day),sum=(f,k='a')=>d.filter(f).reduce((s,e)=>s+(+e[k]||0),0);
   h=field('Kis din ka hisaab',`<input type="date" id="day" value="${day}">`)+[['Easypaisa / JazzCash fees',sum(e=>1,'f')],['Recharge sale',sum(e=>e.t=='load')],['Package sale',sum(e=>e.t=='pkg')],['Accessory sale',sum(e=>e.t=='acc')],['Repairing',sum(e=>e.t=='rep')],['Kharcha',sum(e=>e.t=='exp')]].map(([l,v])=>`<div class="row"><span>${l}</span><b>${rs(v)}</b></div>`).join('')+
-  '<h2>Hisaab milaan</h2><p>Jo paisa asal mein maujood hai, gin kar likhein. Pehli dafa yahi aap ka shuru ka balance banega.</p>'+Object.keys(W).map(k=>field(W[k],num('c_'+k))).join('')+'<div id="diff"></div><button class="go" id="fix">Balance in ke barabar karein</button>'+field('Naya wallet / bank (naam)','<input id="bn">')+'<button id="addbank">Wallet add karein</button>'+month()+listToday(day)}
+  '<h2>Hisaab milaan</h2><p>Jo paisa asal mein maujood hai, gin kar likhein. Pehli dafa yahi aap ka shuru ka balance banega.</p>'+Object.keys(W).map(k=>field(W[k],num('c_'+k))).join('')+'<div id="diff"></div><button class="go" id="fix">Balance in ke barabar karein</button>'+field('Naya wallet / bank (naam)','<input id="bn">')+'<input id="bo" type="number" inputmode="numeric" placeholder="Is mein abhi kitne paise hain"><button id="addbank">Wallet add karein</button>'+month()+listToday(day)}
  $('#view').innerHTML=h}
-function refresh(){if(!ready)return;if(editing){head();return}if(tab=='entry'&&$('#list')){head();$('#list').innerHTML=listToday()}else if(tab!='hisab'||!$('#fix'))draw();else head()}
+function refresh(){if(!ready)return;if(editing){head();return}if(tab=='entry'&&$('#list')){head();$('#list').innerHTML=listToday()}else if(tab!='hisab')draw();else{const keep=[...document.querySelectorAll('#view input')].map(x=>[x.id,x.value]),at=document.activeElement?.id;draw();for(const [i,v] of keep){const x=document.getElementById(i);if(x)x.value=v}if(at)document.getElementById(at)?.focus({preventScroll:true});diff()}}
 async function put(e){e={...e,d:today(),ts:Date.now()};const id=e.ts+'-'+Math.random().toString(36).slice(2,7);await store.set(id,e)}
-function say(t){$('#msg').textContent=t}
+let ac,timer;
+function beep(ok){try{ac??=new (window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=ok?880:220;g.gain.value=.25;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+(ok?.18:.4));navigator.vibrate?.(ok?80:[80,60,80])}catch(e){}}
+function diff(){if(!$('#diff'))return;const b=balances();let sum=0;const h=Object.keys(W).map(k=>{const v=document.getElementById('c_'+k)?.value??'';if(v==='')return'';if(!NET[k]&&k!='load')sum+=+v;const x=v-b[k];return`<p class="${x<0?'red':''}">${W[k]}: ${x?rs(Math.abs(x))+(x<0?' kam hain':' zyada hain'):'bilkul barabar'}</p>`}).join('');$('#diff').innerHTML=(sum?`<p><b>Gine hue paise (cash + account): ${rs(sum)}</b></p>`:'')+h}
+function say(t){$('#msg').textContent=t;const p=$('#pop');if(!t||/ho raha/.test(t)){p.hidden=true;return}const ok=/ho gay|hata di/.test(t);p.textContent=(ok?'✓ ':'! ')+t;p.className=ok?'':'bad';p.hidden=false;beep(ok);clearTimeout(timer);timer=setTimeout(()=>p.hidden=true,2500)}
 document.addEventListener('input',ev=>{const id=ev.target.id;
  if(id=='day'){day=ev.target.value||today();draw()}
  if(id=='type'){type=ev.target.value;draw()}
@@ -120,7 +124,8 @@ document.addEventListener('input',ev=>{const id=ev.target.id;
  if(id=='p'){const x=cfg('pkg').find(x=>x.net==net&&x.n==ev.target.value);if(x)$('#a').value=x.price}
  if(id=='a'&&type=='rep')$('#mp').value=ev.target.value;
  if(id=='a'&&$('#f'))$('#f').value=Math.ceil((+ev.target.value||0)/1000)*(type=='send'?10:20);
- if(id.startsWith('c_')){const b=balances();$('#diff').innerHTML=Object.keys(W).map(k=>{const v=$('#c_'+k).value;if(v==='')return'';const x=v-b[k];return`<p class="${x<0?'red':''}">${W[k]}: ${x?rs(Math.abs(x))+(x<0?' kam hain':' zyada hain'):'bilkul barabar'}</p>`}).join('')}});
+ if(id=='ea'&&$('#ef'))$('#ef').value=Math.ceil((+ev.target.value||0)/1000)*(E.find(x=>x.id==editing)?.t=='send'?10:20);
+ if(id.startsWith('c_'))diff()});
 document.addEventListener('click',async ev=>{const t=ev.target.closest('button');if(!t)return;
  if(t.id=='in'){say('Login ho raha hai…');firebase.auth().signInWithEmailAndPassword($('#em').value.trim(),$('#pw').value).catch(()=>say('Login nahi hua. Email, password aur internet check karein.'));return}
  if(t.id=='out'){if(waiting)return say('Pehle net on karein. Kuch entries upload honi baqi hain.');await firebase.auth().signOut();location.reload();return}
@@ -139,7 +144,8 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('button')
   else if(t.dataset.type){type=t.dataset.type;draw();$('#ft').scrollIntoView();$('#a').focus({preventScroll:true})}
   else if(t.dataset.tab){editing='';tab=t.dataset.tab;day=today();draw()}
   else if(t.dataset.del){if(t.textContent=='Hatao'){t.textContent='Pakka hatao?';return}await store.del(t.dataset.del);if(tab=='hisab')draw();say('Entry hata di.')}
-  else if(t.id=='addbank'){const n=$('#bn').value.replace(/[<>&"']/g,'').trim();if(!n)return say('Bank ka naam likhein.');if(!W['b_'+n])await put({t:'cfg',k:'bank',n});draw();say('Bank add ho gaya.')}
+  else if(t.id=='addbank'){const n=$('#bn').value.replace(/[<>&"']/g,'').trim();if(!n)return say('Bank ka naam likhein.');if(W['b_'+n])return say('Is naam ka wallet pehle se hai.');const o=+$('#bo').value||0;t.disabled=true;
+   W['b_'+n]=n;await put({t:'cfg',k:'bank',n});if(o)await put({t:'adj',a:o,w:'b_'+n,n:'shuru ka balance',f:0});$('#bn').value=$('#bo').value='';draw();say('Wallet add ho gaya.')}
   else if(t.id=='save'){const v=i=>$('#'+i)?.value,a=+v('a');let n=(v('n')||'').trim();
    if(!(a>0))return say('Raqam likhein.');
    if(['give','back','take','repay','adv','recv'].includes(type)&&!n)return say('Naam likhein.');
@@ -150,7 +156,7 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('button')
    if(pk){const old=cfg('pkg').find(x=>x.net==net&&x.n==pk);if(!old)await put({t:'cfg',k:'pkg',net,n:pk,price:a});n=[pk,n].filter(Boolean).join(', ')}
    await put({t:type,a,n,f:+v('f')||0,p:+v('mp')||0,q:+v('q')||0,w:v('w')||'cash',to:v('to')||''});draw();say('Save ho gaya.')}
   else if(t.id=='fix'){const b=balances();t.disabled=true;
-   for(const k in W){const v=$('#c_'+k).value;if(v!==''&&v-b[k])await put({t:'adj',a:v-b[k],w:k,n:'milaan',f:0})}
+   for(const k in W){const v=document.getElementById('c_'+k)?.value??'';if(v!==''&&v-b[k])await put({t:'adj',a:v-b[k],w:k,n:'milaan',f:0})}
    draw();say('Balance update ho gaya.')}
  }catch(e){t.disabled=false;say('Save nahi hua. Internet check karke dobara karein.')}});
 firebase.initializeApp({apiKey:"AIzaSyC-DdeiVVMB2pQHE39v3ZKvooAz-_vQrXU",authDomain:"shop-application-6b533.firebaseapp.com",projectId:"shop-application-6b533",appId:"1:430114968047:web:7e0400c6bdd7c1bc2ca61a"});
