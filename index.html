@@ -20,6 +20,12 @@ label{display:block;margin:8px 0;font-size:15px;color:var(--mute)}label input,la
 .row{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
 .row button{width:auto;padding:4px 10px;font-size:14px}.red{color:var(--red)}small{color:var(--mute);display:block}
 #pop{position:fixed;left:16px;right:16px;top:40%;max-width:420px;margin:auto;padding:20px;border-radius:12px;background:#14533c;color:#fff;font-size:21px;font-weight:800;text-align:center;z-index:20;box-shadow:0 6px 24px #0006}#pop.bad{background:#a92b25}[hidden]{display:none!important}.w [data-del],.w [data-ed]{display:none}
+h1{background:linear-gradient(135deg,#14533c,#0b3324);color:#fff;margin:-14px -14px 14px;padding:20px 16px;font-size:24px;border-radius:0 0 18px 18px}
+.box{border:0;border-radius:14px;box-shadow:0 2px 8px #0002;padding:12px}
+button,input,select{border-radius:12px}button:active{transform:scale(.97)}
+.bd{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;color:#fff;font-weight:800;font-size:14px;margin-right:8px;vertical-align:middle}
+.k button{box-shadow:0 2px 6px #0002;line-height:1.25}.k button i{display:block;font-style:normal;font-size:26px}
+nav{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:8px 0;z-index:5}
 </style></head><body><main>
 <h1>Allah Razi Communication</h1>
 <p id="net" class="red" role="status"></p>
@@ -66,11 +72,14 @@ function ledger(plus,minus,val=e=>+e.a){const m={};for(const e of E)if(e.t==plus
 const udhaar=()=>ledger('give','back');
 const people=()=>[...new Set(E.filter(e=>['give','back','take','repay','adv','recv'].includes(e.t)).map(e=>e.n.trim()))];
 const section=(title,l)=>`<h2>${title}: ${rs(l.reduce((s,x)=>s+x.due,0))}</h2>`+(l.map(x=>`<div class="row"><span>${esc(x.name)}</span><b class="red">${rs(x.due)}</b></div>`).join('')||'<p>Kuch baqi nahi.</p>');
+const LOOK={cash:['💵','#2e7d32'],ep:['EP','#1f8f4e'],jc:['JC','#b3261e'],zong:['Z','#6a8f1f'],jazz:['J','#c0392b'],ufone:['U','#e8710a'],telenor:['T','#1565c0'],load:['📶','#607d8b']};
+const badge=k=>{const [t,c]=LOOK[k]||[isBank(k)?'🏦':'•','#455a64'];return `<span class="bd" style="background:${c}">${t}</span>`};
+const ICON={send:'📤',draw:'💵',load:'📱',pkg:'📦',acc:'🎧',rep:'🔧',exp:'☕',give:'🤝',back:'✅',take:'📥',repay:'↩️',adv:'🚚',recv:'📶',move:'🔁'};
 const opts=(keys,sel)=>keys.map(k=>`<option value="${k}" ${k==sel?'selected':''}>${W[k]}</option>`).join('');
 const field=(l,h)=>`<label>${l}${h}</label>`;
 const num=id=>`<input id="${id}" type="number" inputmode="numeric">`;
 function form(){
- let h='<div class="g k">'+Object.keys(T).filter(k=>k!='adj').map(k=>`<button data-type="${k}" class="${k==type?'on':''}">${T[k]}</button>`).join('')+`</div><h2 id="ft">${T[type]}</h2>`+field('Raqam (Rs)',num('a'));
+ let h='<div class="g k">'+Object.keys(T).filter(k=>k!='adj').map(k=>`<button data-type="${k}" class="${k==type?'on':''}"><i>${ICON[k]}</i>${T[k]}</button>`).join('')+`</div><h2 id="ft">${T[type]}</h2>`+field('Raqam (Rs)',num('a'));
  if(type=='send'||type=='draw')h+=field('Account',`<select id="w">${opts(['ep','jc',...banks()])}</select>`)+field('Aap ki fees (Rs)',num('f'));
  if(type=='take')h+=field('Paise kahan aaye',`<select id="w">${opts(['cash','ep','jc',...banks()])}</select>`);
  if(type=='repay'||type=='adv')h+=field('Paise kahan se diye',`<select id="w">${opts(['cash','ep','jc',...banks()])}</select>`);
@@ -101,7 +110,8 @@ function listToday(on=today()){const l=E.filter(e=>e.d==on&&e.t!='cfg').sort((a,
 const acct=b=>['ep','jc',...banks()].reduce((s,k)=>s+b[k],0);
 function month(){const m=day.slice(0,7),l=E.filter(e=>e.t!='cfg'&&e.d.startsWith(m)),sum=(x,f)=>x.reduce((s,e)=>s+(f(e)||0),0),profit=x=>sum(x,e=>+e.f)+sum(x,e=>+e.p)-sum(x,e=>e.t=='exp'?+e.a:0),row=(a,v)=>`<div class="row"><span>${a}</span><b>${rs(v)}</b></div>`;
  return `<h2>Mahina ${m}</h2>`+row('Fees',sum(l,e=>+e.f))+row('Sale aur repairing ka munafa',sum(l,e=>+e.p))+row('Kharcha',sum(l,e=>e.t=='exp'?+e.a:0))+row('Saaf munafa',profit(l))+'<h2>Din ba din (din ke aakhir ka balance)</h2>'+[...new Set(l.map(e=>e.d))].sort().reverse().map(d=>{const b=balances(E.filter(e=>e.d<=d));return `<div class="row"><span>${d}<small>Cash ${rs(b.cash)}, account ${rs(acct(b))}, kul ${rs(b.cash+acct(b))}</small></span><b>${rs(profit(l.filter(e=>e.d==d)))}</b></div>`}).join('')}
-function head(){if(role!='owner'){$('#bal').innerHTML=$('#nav').innerHTML='';return}const b=balances();$('#bal').innerHTML=`<div class="box" style="grid-column:1/-1">Kul paise (cash + account)<b>${rs(b.cash+acct(b))}</b></div>`+used().map(k=>`<div class="box">${W[k]}<b class="${b[k]<0?'red':''}">${rs(b[k])}</b></div>`).join('');
+function head(){if(role!='owner'){$('#bal').innerHTML=$('#nav').innerHTML='';return}const b=balances();const sum=l=>l.reduce((s,x)=>s+x.due,0),hand=b.cash+acct(b),lena=sum(udhaar()),dena=sum(ledger('take','repay')),ld=[...Object.keys(NET),'load'].reduce((s,k)=>s+b[k],0)+sum(ledger('adv','recv',e=>+e.q||+e.a));
+ $('#bal').innerHTML=`<div class="box" style="grid-column:1/-1">Mera kul paisa<b>${rs(hand+lena+ld-dena)}</b>${[['Cash + account',hand],['Udhaar (lena hai)',lena],['Load (SIM + baqi)',ld],['Udhaar dena hai (minus)',dena]].map(([l,v])=>`<div class="row"><span>${l}</span><span>${rs(v)}</span></div>`).join('')}</div>`+used().map(k=>`<div class="box">${badge(k)}${W[k]}<b class="${b[k]<0?'red':''}">${rs(b[k])}</b></div>`).join('');
  $('#nav').innerHTML=[['entry','Entry'],['udhaar','Udhaar'],['hisab','Hisaab']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}
 function draw(){head();let h='';
  if(tab=='entry')h=form()+'<div id="list">'+listToday()+'</div>';
